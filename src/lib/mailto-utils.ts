@@ -5,6 +5,7 @@ export interface IntakeFormData {
   priority: string;
   completionDate?: Date;
   details: string;
+  recipientEmail?: string;
 }
 
 export type EmailClient = 'default' | 'gmail' | 'outlook';
@@ -29,7 +30,7 @@ ${data.details || '[No details provided]'}`;
 };
 
 export const triggerEmailDraft = (data: IntakeFormData, client: EmailClient = 'default') => {
-  const recipient = 'pmo@company.com';
+  const recipient = data.recipientEmail || 'pmo@company.com';
   const subject = `New Project Request: ${data.projectTitle || 'Untitled'}`;
   const body = generateEmailBody(data);
   

@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { CalendarIcon, Mail, Info, ChevronDown, ExternalLink } from 'lucide-react';
+import { CalendarIcon, Mail, Info, ChevronDown, ExternalLink, AtSign } from 'lucide-react';
 import { format } from 'date-fns';
 
 import { cn } from '@/lib/utils';
@@ -44,6 +44,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 const formSchema = z.object({
   requesterName: z.string().min(2, { message: "Name is required." }),
   department: z.string().min(1, { message: "Please select a department." }),
+  recipientEmail: z.string().email({ message: "Please enter a valid email address." }),
   projectTitle: z.string().min(5, { message: "Project title must be at least 5 characters." }),
   priority: z.enum(['Low', 'Medium', 'High']),
   completionDate: z.date({ required_error: "A completion date is required." }),
@@ -60,6 +61,7 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
     defaultValues: {
       requesterName: "",
       department: "",
+      recipientEmail: "pmo@company.com",
       projectTitle: "",
       priority: "Medium",
       details: "",
@@ -71,6 +73,7 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
   const isOverLimit = detailLength > 1500;
 
   useEffect(() => {
+    // Initial data sync
     onDataChange(form.getValues() as IntakeFormData);
 
     const subscription = form.watch((value) => {
@@ -81,7 +84,6 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
   }, [form, onDataChange]);
 
   const handleDraftGeneration = (client: EmailClient) => {
-    // Trigger validation manually if they haven't submitted
     form.handleSubmit((values) => {
       triggerEmailDraft(values as IntakeFormData, client);
     })();
@@ -138,6 +140,26 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="recipientEmail"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-slate-400" />
+                    Recipient Email (PMO / Approver)
+                  </FormLabel>
+                  <FormControl>
+                    <Input placeholder="pmo@company.com" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    The email address where this project request will be sent.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

@@ -10,6 +10,7 @@ export default function Home() {
   const [formData, setFormData] = useState<IntakeFormData>({
     requesterName: "",
     department: "",
+    recipientEmail: "pmo@company.com",
     projectTitle: "",
     priority: "Medium",
     details: "",
