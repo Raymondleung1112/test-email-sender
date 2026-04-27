@@ -58,18 +58,28 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
     },
   });
 
-  const watchedFields = form.watch();
+  // Watch specific field for local UI logic (character counter)
+  // This triggers a re-render of IntakeForm but is safe as it doesn't update parent state directly in body
+  const watchedDetails = form.watch("details") || "";
+  const detailLength = watchedDetails.length;
+  const isOverLimit = detailLength > 1500;
 
+  // Use subscription to notify parent of changes to avoid infinite render loops
+  // caused by unstable object references from form.watch()
   useEffect(() => {
-    onDataChange(watchedFields as IntakeFormData);
-  }, [watchedFields, onDataChange]);
+    // Sync initial default values to the parent
+    onDataChange(form.getValues() as IntakeFormData);
+
+    const subscription = form.watch((value) => {
+      onDataChange(value as IntakeFormData);
+    });
+    
+    return () => subscription.unsubscribe();
+  }, [form, onDataChange]);
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     triggerMailto(values as IntakeFormData);
   }
-
-  const detailLength = watchedFields.details?.length || 0;
-  const isOverLimit = detailLength > 1500;
 
   return (
     <Card className="shadow-sm border-slate-200">
