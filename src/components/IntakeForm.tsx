@@ -1,0 +1,264 @@
+"use client"
+
+import React, { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { CalendarIcon, Mail, Info } from 'lucide-react';
+import { format } from 'date-fns';
+
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { IntakeFormData, triggerMailto } from '@/lib/mailto-utils';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+
+const formSchema = z.object({
+  requesterName: z.string().min(2, { message: "Name is required." }),
+  department: z.string().min(1, { message: "Please select a department." }),
+  projectTitle: z.string().min(5, { message: "Project title must be at least 5 characters." }),
+  priority: z.enum(['Low', 'Medium', 'High']),
+  completionDate: z.date({ required_error: "A completion date is required." }),
+  details: z.string().max(1500, { message: "Details cannot exceed 1,500 characters." }).min(10, { message: "Please provide at least 10 characters of detail." }),
+});
+
+interface IntakeFormProps {
+  onDataChange: (data: IntakeFormData) => void;
+}
+
+export function IntakeForm({ onDataChange }: IntakeFormProps) {
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      requesterName: "",
+      department: "",
+      projectTitle: "",
+      priority: "Medium",
+      details: "",
+    },
+  });
+
+  const watchedFields = form.watch();
+
+  useEffect(() => {
+    onDataChange(watchedFields as IntakeFormData);
+  }, [watchedFields, onDataChange]);
+
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    triggerMailto(values as IntakeFormData);
+  }
+
+  const detailLength = watchedFields.details?.length || 0;
+  const isOverLimit = detailLength > 1500;
+
+  return (
+    <Card className="shadow-sm border-slate-200">
+      <CardHeader className="border-b bg-slate-50/50">
+        <CardTitle className="text-xl font-headline text-primary flex items-center gap-2">
+          Project Request Details
+        </CardTitle>
+        <CardDescription>Fill out the form below to initiate your project intake request.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-6">
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="requesterName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Requester Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="John Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="department"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Department</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Marketing">Marketing</SelectItem>
+                        <SelectItem value="IT">IT</SelectItem>
+                        <SelectItem value="HR">HR</SelectItem>
+                        <SelectItem value="Finance">Finance</SelectItem>
+                        <SelectItem value="Operations">Operations</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="projectTitle"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Project Title</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Q3 Marketing Campaign Refresh" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+              <FormField
+                control={form.control}
+                name="priority"
+                render={({ field }) => (
+                  <FormItem className="space-y-3">
+                    <FormLabel>Priority Level</FormLabel>
+                    <FormControl>
+                      <RadioGroup
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                        className="flex flex-row space-x-4"
+                      >
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="Low" />
+                          </FormControl>
+                          <FormLabel className="font-normal">Low</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="Medium" />
+                          </FormControl>
+                          <FormLabel className="font-normal">Medium</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                          <FormControl>
+                            <RadioGroupItem value="High" />
+                          </FormControl>
+                          <FormLabel className="font-normal">High</FormLabel>
+                        </FormItem>
+                      </RadioGroup>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="completionDate"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Required Completion Date</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) =>
+                            date < new Date()
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="details"
+              render={({ field }) => (
+                <FormItem>
+                  <div className="flex justify-between items-center">
+                    <FormLabel>Project Requirements & Details</FormLabel>
+                    <span className={cn(
+                      "text-xs font-medium",
+                      isOverLimit ? "text-destructive" : detailLength > 1300 ? "text-orange-500" : "text-muted-foreground"
+                    )}>
+                      {detailLength} / 1,500
+                    </span>
+                  </div>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Describe the project goals, scope, and key deliverables..."
+                      className="min-h-[160px] resize-y"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription className="flex items-center gap-1">
+                    <Info className="h-3 w-3" />
+                    Ensure detail length is below 1,500 characters for optimal email formatting.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <Button 
+              type="submit" 
+              className="w-full h-12 text-lg bg-primary hover:bg-primary/90 shadow-md transition-all group"
+              disabled={isOverLimit}
+            >
+              <Mail className="mr-2 h-5 w-5 group-hover:scale-110 transition-transform" />
+              Generate Email Draft
+            </Button>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}
