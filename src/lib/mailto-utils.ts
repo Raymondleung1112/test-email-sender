@@ -7,6 +7,8 @@ export interface IntakeFormData {
   details: string;
 }
 
+export type EmailClient = 'default' | 'gmail' | 'outlook';
+
 export const generateEmailBody = (data: IntakeFormData): string => {
   const dateString = data.completionDate 
     ? data.completionDate.toLocaleDateString('en-US', { dateStyle: 'long' }) 
@@ -26,16 +28,34 @@ REQUIREMENTS & DETAILS:
 ${data.details || '[No details provided]'}`;
 };
 
-export const triggerMailto = (data: IntakeFormData) => {
+export const triggerEmailDraft = (data: IntakeFormData, client: EmailClient = 'default') => {
   const recipient = 'pmo@company.com';
   const subject = `New Project Request: ${data.projectTitle || 'Untitled'}`;
   const body = generateEmailBody(data);
   
-  // Replace standard newline with mailto-friendly %0D%0A
   const encodedSubject = encodeURIComponent(subject);
-  const encodedBody = encodeURIComponent(body).replace(/%0A/g, '%0D%0A');
+  const encodedBody = encodeURIComponent(body);
   
-  const mailtoLink = `mailto:${recipient}?subject=${encodedSubject}&body=${encodedBody}`;
+  let url = '';
   
-  window.location.href = mailtoLink;
+  switch (client) {
+    case 'gmail':
+      url = `https://mail.google.com/mail/?view=cm&fs=1&to=${recipient}&su=${encodedSubject}&body=${encodedBody}`;
+      break;
+    case 'outlook':
+      url = `https://outlook.office.com/mail/deeplink/compose?to=${recipient}&subject=${encodedSubject}&body=${encodedBody}`;
+      break;
+    case 'default':
+    default:
+      // mailto: requires %0D%0A for standard line breaks in some clients
+      const mailtoBody = encodedBody.replace(/%0A/g, '%0D%0A');
+      url = `mailto:${recipient}?subject=${encodedSubject}&body=${mailtoBody}`;
+      break;
+  }
+
+  if (client === 'default') {
+    window.location.href = url;
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 };

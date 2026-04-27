@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { CalendarIcon, Mail, Info } from 'lucide-react';
+import { CalendarIcon, Mail, Info, ChevronDown, ExternalLink } from 'lucide-react';
 import { format } from 'date-fns';
 
 import { cn } from '@/lib/utils';
@@ -30,7 +30,15 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { IntakeFormData, triggerMailto } from '@/lib/mailto-utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { IntakeFormData, triggerEmailDraft, EmailClient } from '@/lib/mailto-utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 const formSchema = z.object({
@@ -58,16 +66,11 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
     },
   });
 
-  // Watch specific field for local UI logic (character counter)
-  // This triggers a re-render of IntakeForm but is safe as it doesn't update parent state directly in body
   const watchedDetails = form.watch("details") || "";
   const detailLength = watchedDetails.length;
   const isOverLimit = detailLength > 1500;
 
-  // Use subscription to notify parent of changes to avoid infinite render loops
-  // caused by unstable object references from form.watch()
   useEffect(() => {
-    // Sync initial default values to the parent
     onDataChange(form.getValues() as IntakeFormData);
 
     const subscription = form.watch((value) => {
@@ -77,9 +80,12 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
     return () => subscription.unsubscribe();
   }, [form, onDataChange]);
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    triggerMailto(values as IntakeFormData);
-  }
+  const handleDraftGeneration = (client: EmailClient) => {
+    // Trigger validation manually if they haven't submitted
+    form.handleSubmit((values) => {
+      triggerEmailDraft(values as IntakeFormData, client);
+    })();
+  };
 
   return (
     <Card className="shadow-sm border-slate-200">
@@ -91,7 +97,7 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
       </CardHeader>
       <CardContent className="pt-6">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <FormField
                 control={form.control}
@@ -258,14 +264,47 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
               )}
             />
 
-            <Button 
-              type="submit" 
-              className="w-full h-12 text-lg bg-primary hover:bg-primary/90 shadow-md transition-all group"
-              disabled={isOverLimit}
-            >
-              <Mail className="mr-2 h-5 w-5 group-hover:scale-110 transition-transform" />
-              Generate Email Draft
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button 
+                  type="button" 
+                  className="w-full h-12 text-lg bg-primary hover:bg-primary/90 shadow-md transition-all group"
+                  disabled={isOverLimit}
+                >
+                  <Mail className="mr-2 h-5 w-5 group-hover:scale-110 transition-transform" />
+                  Generate Email Draft
+                  <ChevronDown className="ml-2 h-4 w-4 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-[300px] md:w-[var(--radix-dropdown-menu-trigger-width)]" align="end">
+                <DropdownMenuLabel>Choose your email client</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleDraftGeneration('default')} className="py-3 cursor-pointer">
+                  <div className="flex flex-col">
+                    <span className="font-medium">System Default App</span>
+                    <span className="text-xs text-muted-foreground italic">Outlook Desktop, Apple Mail, etc.</span>
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleDraftGeneration('gmail')} className="py-3 cursor-pointer">
+                  <div className="flex items-center justify-between w-full">
+                    <div className="flex flex-col">
+                      <span className="font-medium">Gmail (Web)</span>
+                      <span className="text-xs text-muted-foreground italic">Opens in a new browser tab</span>
+                    </div>
+                    <ExternalLink className="h-3 w-3 opacity-50" />
+                  </div>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleDraftGeneration('outlook')} className="py-3 cursor-pointer">
+                  <div className="flex items-center justify-between w-full">
+                    <div className="flex flex-col">
+                      <span className="font-medium">Outlook / Office 365 (Web)</span>
+                      <span className="text-xs text-muted-foreground italic">Opens in a new browser tab</span>
+                    </div>
+                    <ExternalLink className="h-3 w-3 opacity-50" />
+                  </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </form>
         </Form>
       </CardContent>
