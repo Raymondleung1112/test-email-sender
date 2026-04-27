@@ -6,6 +6,7 @@ export interface IntakeFormData {
   completionDate?: Date;
   details: string;
   recipientEmail?: string;
+  attachmentName?: string;
 }
 
 export type EmailClient = 'default' | 'gmail' | 'outlook';
@@ -15,7 +16,7 @@ export const generateEmailBody = (data: IntakeFormData): string => {
     ? data.completionDate.toLocaleDateString('en-US', { dateStyle: 'long' }) 
     : 'Not Specified';
 
-  return `PROJECT INTAKE REQUEST
+  let body = `PROJECT INTAKE REQUEST
 ------------------------
 Requester: ${data.requesterName || '[Name]'}
 Dept: ${data.department || '[Department]'}
@@ -27,6 +28,13 @@ ${data.projectTitle || '[Untitled Project]'}
 
 REQUIREMENTS & DETAILS:
 ${data.details || '[No details provided]'}`;
+
+  if (data.attachmentName) {
+    body += `\n\nATTACHMENT REMINDER:
+Please manually attach the file "${data.attachmentName}" to this email before sending.`;
+  }
+
+  return body;
 };
 
 export const triggerEmailDraft = (data: IntakeFormData, client: EmailClient = 'default') => {

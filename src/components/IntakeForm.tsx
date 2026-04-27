@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { CalendarIcon, Mail, Info, ChevronDown, ExternalLink, AtSign } from 'lucide-react';
+import { CalendarIcon, Mail, Info, ChevronDown, ExternalLink, Paperclip } from 'lucide-react';
 import { format } from 'date-fns';
 
 import { cn } from '@/lib/utils';
@@ -49,6 +49,7 @@ const formSchema = z.object({
   priority: z.enum(['Low', 'Medium', 'High']),
   completionDate: z.date({ required_error: "A completion date is required." }),
   details: z.string().max(1500, { message: "Details cannot exceed 1,500 characters." }).min(10, { message: "Please provide at least 10 characters of detail." }),
+  attachment: z.any().optional(),
 });
 
 interface IntakeFormProps {
@@ -73,11 +74,20 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
   const isOverLimit = detailLength > 1500;
 
   useEffect(() => {
-    // Initial data sync
-    onDataChange(form.getValues() as IntakeFormData);
-
     const subscription = form.watch((value) => {
-      onDataChange(value as IntakeFormData);
+      const data: IntakeFormData = {
+        requesterName: value.requesterName || "",
+        department: value.department || "",
+        recipientEmail: value.recipientEmail || "",
+        projectTitle: value.projectTitle || "",
+        priority: value.priority || "Medium",
+        completionDate: value.completionDate,
+        details: value.details || "",
+        attachmentName: value.attachment instanceof FileList && value.attachment.length > 0 
+          ? value.attachment[0].name 
+          : value.attachment instanceof File ? value.attachment.name : undefined
+      };
+      onDataChange(data);
     });
     
     return () => subscription.unsubscribe();
@@ -85,7 +95,13 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
 
   const handleDraftGeneration = (client: EmailClient) => {
     form.handleSubmit((values) => {
-      triggerEmailDraft(values as IntakeFormData, client);
+      const data: IntakeFormData = {
+        ...values,
+        attachmentName: values.attachment instanceof FileList && values.attachment.length > 0 
+          ? values.attachment[0].name 
+          : values.attachment instanceof File ? values.attachment.name : undefined
+      };
+      triggerEmailDraft(data, client);
     })();
   };
 
@@ -255,6 +271,31 @@ export function IntakeForm({ onDataChange }: IntakeFormProps) {
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="attachment"
+              render={({ field: { value, onChange, ...fieldProps } }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center gap-2">
+                    <Paperclip className="h-4 w-4 text-slate-400" />
+                    Supporting Document (Optional)
+                  </FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="file" 
+                      className="cursor-pointer bg-white"
+                      onChange={(e) => onChange(e.target.files)} 
+                      {...fieldProps} 
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Note: Email clients don't support automatic attachments via links. You will need to attach this file manually in the draft.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
